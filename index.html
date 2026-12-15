@@ -21,7 +21,7 @@ button,.btn{background:var(--acc);color:var(--on);border:0;cursor:pointer;displa
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
 nav button{flex:1;background:none;color:var(--mute);border-radius:0;padding:14px 2px}nav button.on{color:var(--acc);font-weight:700}
 main{padding-bottom:80px}.big{font-size:2.8rem;font-weight:800;color:var(--acc);margin:4px 0}[hidden]{display:none!important}
-.pizza{width:200px;height:200px;border-radius:50%;margin:0 auto 12px}.pizza{display:grid;place-items:center}.pizza div{width:130px;height:130px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-weight:700}summary{cursor:pointer;list-style:none}summary .v::after{content:" ▾"}details .sub{padding-left:18px}.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.pizza{width:200px;height:200px;border-radius:50%;margin:0 auto 12px}.pizza{display:grid;place-items:center}.pizza div{width:130px;height:130px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-weight:700}summary{cursor:pointer;list-style:none}summary .v::after{content:" ▾"}details .sub{padding-left:18px}#tut{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px));font-size:1.2rem}#tut div{max-width:480px;margin:auto}#tut button{margin:4px 8px 0 0;padding:14px 20px}.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
 .cols{display:flex;gap:4px;align-items:flex-end;height:150px}.col{flex:1;display:flex;gap:1px;align-items:flex-end;justify-content:center;height:100%}.col i{width:45%;background:var(--in)}.col i+i{background:var(--out)}
 .eix{display:flex;gap:4px}.eix small{flex:1;text-align:center;font-size:.7rem}
 </style></head><body><main>
@@ -36,7 +36,7 @@ main{padding-bottom:80px}.big{font-size:2.8rem;font-weight:800;color:var(--acc);
 <div data-t="det" hidden></div>
 <div data-t="ext" hidden><section><h2>Importar extrato</h2><label class="btn">Escolher OFX ou CSV<input id="file" type="file" multiple hidden></label></section>
 <section><h2>Nova categoria</h2><input id="ncat" placeholder="Ex.: Internet" aria-label="Nome da categoria"> <button id="addcat">Criar</button></section><section><h2>Falta categorizar (todos os meses)</h2><div id="falta"></div></section><section><h2>Lançamentos do mês</h2><p><input id="busca" type="search" placeholder="Buscar por nome (todos os meses)" aria-label="Buscar lançamento" style="width:100%"></p><label><input type="checkbox" id="pend"> Só os sem categoria</label><div id="lista"></div></section><section><h2>Backup</h2><button id="bk">Salvar backup</button> <label class="btn">Restaurar backup<input id="rs" type="file" hidden></label><small>Restaurar substitui os dados atuais. O arquivo tem suas finanças: guarde em lugar seguro e não envie ao GitHub.</small></section><button class="x" id="zerar">Apagar tudo</button></div>
-</main><nav><button data-a="ini" class="on">Início</button><button data-a="des">Despesas</button><button data-a="his">Histórico</button><button data-a="ext">Extrato</button></nav>
+<p><button class="x" id="vertut">Ver tutorial</button></p></main><div id="tut" role="dialog" aria-label="Tutorial" hidden><div><small id="tn"></small><h2 id="th" style="font-size:1.5rem"></h2><p id="tp"></p><button id="prox">Próximo</button><button class="x" id="pular">Pular</button></div></div><nav><button data-a="ini" class="on">Início</button><button data-a="des">Despesas</button><button data-a="his">Histórico</button><button data-a="ext">Extrato</button></nav>
 <script>
 const KEY='tesourinha1';let S={tx:[],contas:[],regras:{},cap:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
@@ -124,5 +124,14 @@ $('ano').onclick=()=>{modo='ano';draw()};$('sem').onclick=()=>{modo='mes';draw()
 document.querySelector('nav').onclick=e=>{const a=e.target.dataset.a;if(!a)return;document.querySelectorAll('[data-t]').forEach(d=>d.hidden=d.dataset.t!==a);document.querySelectorAll('nav button').forEach(b=>b.className=b===e.target?'on':'');$('msg').textContent='';scrollTo(0,0)};
 let arm=0;$('zerar').onclick=()=>{if(!arm){arm=1;$('zerar').textContent='Toque de novo para apagar tudo';return}arm=0;$('zerar').textContent='Apagar tudo';S={tx:[],contas:[{n:'Mercado',v:1000}],regras:{},cap:{}};save();draw()};
 draw();
+const PASSOS=[['Suas contas','Em Despesas, cadastre as contas do mês (aluguel, luz, internet, mercado) com o valor de cada uma.'],
+['Recebeu ou gastou?','No Início, digite o valor, escolha o que foi e toque em Salvar.'],
+['Extrato do banco','Em Extrato, importe um arquivo OFX ou CSV. Depois escolha a categoria dos nomes que o app não conhecer. Evite lançar à mão o que também vem no extrato.'],
+['Mercado','O número grande no Início é quanto você pode gastar no mercado com o dinheiro que já entrou. Se ficar negativo, a próxima entrada cobre primeiro.'],
+['Guarde seus dados','Em Extrato, toque em Salvar backup de vez em quando. Sem ele, trocar de celular ou limpar o navegador apaga tudo.']];
+let p=0;const passo=()=>{$('tn').textContent=(p+1)+' de '+PASSOS.length;$('th').textContent=PASSOS[p][0];$('tp').textContent=PASSOS[p][1];$('prox').textContent=p===PASSOS.length-1?'Começar':'Próximo'};
+const abre=()=>{p=0;passo();$('tut').hidden=false},fecha=()=>{$('tut').hidden=true;S.tut=1;save()};
+$('prox').onclick=()=>{if(++p<PASSOS.length)passo();else fecha()};$('pular').onclick=fecha;$('vertut').onclick=abre;
+if(!S.tut)abre();
 </script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')</script>
 </body></html>
