@@ -107,17 +107,17 @@ const eC=(t,c)=>t.valor<0&&norm(cat(t))===norm(c.n);
 let mk=S.contas.find(c=>norm(c.n)==='mercado');if(!mk)S.contas.unshift(mk={n:'Mercado',v:1000});mk.n='Mercado';
 const V=(c,ref)=>{if((c.vv||c.n==='Mercado')&&!cheios.some(m=>m<ref&&S.tx.some(t=>t.data.startsWith(m)&&eC(t,c)))){const x=S.tx.filter(t=>eC(t,c));if(x.length){const d=S.tx.map(t=>Date.parse(t.data)),dias=(Math.max(...d)-Math.min(...d))/864e5+1,tot=x.reduce((a,t)=>a-t.valor,0);if(dias>=28)return[tot/dias*30,true]}}const g=cheios.filter(m=>m<ref).map(m=>S.tx.filter(t=>t.data.startsWith(m)&&t.valor<0&&cat(t)===c.n).reduce((a,t)=>a-t.valor,0)).filter(x=>x>0);return(c.vv||norm(c.n)==='mercado')&&g.length?[g.reduce((a,b)=>a+b,0)/g.length,true]:[c.v,false]};
 for(const c of S.contas)[c.val,c.media]=V(c,mesSel);
-const fixa=c=>!(c.vv||c.n==='Mercado'),pg0=n=>tx.filter(t=>t.valor<0&&cat(t)===n).reduce((a,t)=>a-t.valor,0);const total=S.contas.reduce((a,c)=>a+(fixa(c)?Math.max(0,c.val-pg0(c.n)):c.val),0),f=total?Math.min(1,Math.max(0,ent-S.contas.filter(fixa).reduce((a,c)=>a+Math.min(pg0(c.n),c.val),0))/total):0;
+const nomes=new Set(S.contas.map(c=>norm(c.n))),outr=ts=>ts.filter(t=>t.valor<0&&!FORA.includes(cat(t))&&cat(t)!=='Sobra do mercado'&&!nomes.has(norm(cat(t)))).reduce((a,t)=>a-t.valor,0),outras=outr(tx);const fixa=c=>!(c.vv||c.n==='Mercado'),pg0=n=>tx.filter(t=>t.valor<0&&cat(t)===n).reduce((a,t)=>a-t.valor,0);const total=S.contas.reduce((a,c)=>a+(fixa(c)?Math.max(0,c.val-pg0(c.n)):c.val),0),f=total?Math.min(1,Math.max(0,ent-outras-S.contas.filter(fixa).reduce((a,c)=>a+Math.min(pg0(c.n),c.val),0))/total):0;
 const pago=n=>tx.filter(t=>t.valor<0&&cat(t)===n).reduce((a,t)=>a-t.valor,0);
 const mc=S.contas.find(c=>norm(c.n)==='mercado'),sep=mc?mc.val*f:0,gm=mc?pago(mc.n):0;
 if(!S.inicio){S.inicio=hoje().slice(0,7);save()}
 const RET='Sobra do mercado',ret=t=>t.filter(x=>x.valor<0&&cat(x)===RET).reduce((a,x)=>a-x.valor,0);let ant=0;
-if(mc)for(let m=S.inicio;m<mesSel;){const t=S.tx.filter(x=>x.data.startsWith(m));const tm=S.contas.reduce((a,c)=>a+V(c,m)[0],0);ant+=V(mc,m)[0]*(tm?Math.min(1,soma(t)[0]/tm):0)-t.filter(x=>x.valor<0&&cat(x)===mc.n).reduce((a,x)=>a-x.valor,0)-ret(t);const d=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),1));m=d.toISOString().slice(0,7)}
-$('merc').textContent=R(ant+sep-gm-ret(tx));
-const dv=ant+sep-gm-ret(tx);window.infoM=mc?`Do dinheiro que entrou, ${R(sep)} foram separados para o mercado (${mc.media?'sua média':'seu valor'}: ${R(mc.val)}). O que você não usar continua disponível.`:'';
-$('mdet').textContent=mc?(ant?`Do mês anterior sobrou: ${R(ant)}. `:'')+`Já gastou ${R(gm)} este mês.`+(dv<0?` Ops! Passou ${R(-dv)}. A próxima entrada irá cobrir a diferença.`:''):'';
+if(mc)for(let m=S.inicio;m<mesSel;){const t=S.tx.filter(x=>x.data.startsWith(m));const tm=S.contas.reduce((a,c)=>a+V(c,m)[0],0);ant+=V(mc,m)[0]*(tm?Math.min(1,Math.max(0,soma(t)[0]-outr(t))/tm):0)-t.filter(x=>x.valor<0&&cat(x)===mc.n).reduce((a,x)=>a-x.valor,0)-ret(t);const d=new Date(Date.UTC(+m.slice(0,4),+m.slice(5),1));m=d.toISOString().slice(0,7)}
+
+const dv0=ant+sep-gm-ret(tx),fixRem=S.contas.filter(fixa).reduce((a,c)=>a+Math.max(0,c.val-pg0(c.n)),0),cap=vem+ent-sai-fixRem,dv=dv0>0?Math.min(dv0,Math.max(0,cap)):dv0;$('merc').textContent=R(dv);window.infoM=mc?`Do dinheiro que entrou, ${R(sep)} foram separados para o mercado (${mc.media?'sua média':'seu valor'}: ${R(mc.val)}). O que você não usar continua disponível.`:'';
+$('mdet').textContent=mc?(ant?`Do mês anterior sobrou: ${R(ant)}. `:'')+`Já gastou ${R(gm)} este mês.`+(dv0>dv?' Limitado ao que sobra depois de reservar as contas fixas.':'')+(dv<0?` Ops! Passou ${R(-dv)}. A próxima entrada irá cobrir a diferença.`:''):'';
 const prox=m=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5),1)).toISOString().slice(0,7);
-const envl=c=>{let a=0;for(let m=S.inicio;m<mesSel;m=prox(m)){const t=S.tx.filter(x=>x.data.startsWith(m)),tm=S.contas.reduce((q,k)=>q+V(k,m)[0],0);a+=V(c,m)[0]*(tm?Math.min(1,soma(t)[0]/tm):0)-t.filter(x=>x.valor<0&&norm(cat(x))===norm(c.n)).reduce((q,x)=>q-x.valor,0)}const sp=c.val*f,g=pago(c.n);return{ant:a,sp,g,d:a+sp-g}};
+const envl=c=>{let a=0;for(let m=S.inicio;m<mesSel;m=prox(m)){const t=S.tx.filter(x=>x.data.startsWith(m)),tm=S.contas.reduce((q,k)=>q+V(k,m)[0],0);a+=V(c,m)[0]*(tm?Math.min(1,Math.max(0,soma(t)[0]-outr(t))/tm):0)-t.filter(x=>x.valor<0&&norm(cat(x))===norm(c.n)).reduce((q,x)=>q-x.valor,0)}const sp=c.val*f,g=pago(c.n);const d0=a+sp-g;return{ant:a,sp,g,d:d0>0?Math.min(d0,Math.max(0,cap)):d0}};
 S.campos=(S.campos||[]).filter(n=>n!=='Mercado'&&S.contas.some(c=>c.n===n));
 $('extras').innerHTML=S.campos.map(n=>{const c=S.contas.find(k=>k.n===n),e=envl(c);return`<section><small>Pode gastar em ${esc(n)} agora <button class="x" data-rc="${esc(n)}" aria-label="Remover campo">✕</button></small><div class="med">${R(e.d)}</div><small>${e.ant?'Do mês anterior sobrou: '+R(e.ant)+'. ':''}Separado ${R(e.sp)} de ${R(c.val)} (${c.val?c.media?'pela média':'seu valor':'sem histórico ainda'}), já gasto ${R(e.g)}.</small></section>`}).join('');
 const pmk=new Date(Date.UTC(+mesSel.slice(0,4),+mesSel.slice(5)-2,1)).toISOString().slice(0,7),[pe,ps]=soma(S.tx.filter(t=>t.data.startsWith(pmk)));
@@ -196,7 +196,7 @@ $('tbar').onclick=()=>{tipo='bar';draw()};$('tlin').onclick=()=>{tipo='lin';draw
 $('ano').onclick=()=>{modo='ano';draw()};$('sem').onclick=()=>{modo='mes';draw()};
 document.querySelector('nav').onclick=e=>{const a=e.target.dataset.a;if(!a)return;document.querySelectorAll('[data-t]').forEach(d=>d.hidden=d.dataset.t!==a);document.querySelectorAll('nav button').forEach(b=>b.className=b===e.target?'on':'');$('msg').textContent='';$('fab').hidden=a!=='ini';$('fab2').hidden=a!=='ext';if(a==='ini'||a==='des'){mesSel=hoje().slice(0,7);$('dfull').hidden=true;$('dres').hidden=false;draw()}scrollTo(0,0)};
 let arm=0;$('zerar').onclick=()=>{if(!arm){arm=1;$('zerar').textContent='Toque de novo para apagar tudo';return}arm=0;$('zerar').textContent='Apagar tudo';S={tx:[],contas:[{n:'Mercado',v:1000}],regras:{},cap:{}};save();draw()};
-const VERSAO='2.1.1';$('ver').textContent='Versão '+VERSAO;
+const VERSAO='2.1.2';$('ver').textContent='Versão '+VERSAO;
 const ask=(t,b,ok,fn,no='Voltar',fn2)=>{$('mcan').hidden=!fn2;$('mcan').onclick=()=>$('mod').hidden=true;$('mt').textContent=t;$('mb').innerHTML=b;$('mok').textContent=ok;$('mno').textContent=no||'';$('mno').hidden=no===null;$('mod').hidden=false;$('mok').onclick=()=>{$('mod').hidden=true;fn&&fn()};$('mno').onclick=()=>{$('mod').hidden=true;fn2&&fn2()}};
 const modoSel=on=>{sel=on?new Set():null;$('barra').hidden=!on;$('fab2').hidden=on;$('modosel').textContent=on?'Sair da seleção':'Selecionar vários';draw()};
 $('modosel').onclick=()=>{if(sel&&sel.size)ask('Sair da seleção?','Você marcou '+sel.size+'. Nada será categorizado.','Sair',()=>modoSel(false),'Continuar');else modoSel(!sel)};
@@ -213,7 +213,7 @@ $('vcat').onclick=()=>tela('des');$('ord').onchange=draw;
 $('clista').onclick=e=>{const i=e.target.dataset.tira;if(i===undefined)return;const t=S.tx[i],k=norm(t.nome);ask('Tirar da categoria',`Tirar <b>${esc(t.nome)}</b> de ${esc(window.catAb)}? Ele volta para os lançamentos sem categoria.`,'Todos com este nome',()=>{if(t.tipo==='manual')t.cat='-';else{S.regras[k]='-';S.tx.forEach(x=>{if(norm(x.nome)===k)delete x.cat})}save();draw()},'Só este',()=>{t.cat='-';save();draw()},1)};
 $('undo').onclick=()=>{S.regras=JSON.parse(snap[0]);S.tx.forEach((t,i)=>{if(snap[1][i]===undefined)delete t.cat;else t.cat=snap[1][i]});$('desf').hidden=true;save();draw()};
 
-const NOV=['Extrato mais limpo: toque em Mais opções para ver agrupar, ordenar, categoria e período.','Novos filtros: ordenar por data, valor ou A–Z, escolher uma categoria e escolher um mês.','Entrada desconhecida = Renda agora pergunta antes de ligar, com ⓘ e a opção de não perguntar de novo.'];
+const NOV=['O valor liberado agora desconta o que já foi gasto em outras categorias e nunca passa do dinheiro que sobra depois de reservar as contas fixas.'];
 if(!S.tut)S.visto=VERSAO;const ponto=()=>$('pt').hidden=S.visto===VERSAO;ponto();
 $('sino').onclick=()=>{ask('Novidades · versão '+VERSAO,'<ul>'+NOV.map(x=>'<li>'+x+'</li>').join('')+'</ul>','Entendi',null,null);S.visto=VERSAO;save();ponto()};
 draw();
